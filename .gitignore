@@ -11,3 +11,6 @@ AF-Content-Factory/
 # Content Factory database backups and notes that its sessions leave in this folder
 AF-Factory-backups/
 fp-before.txt
+
+# Built mod folder: Addons and Keys are made by tools\build.ps1; mod.cpp and ServerFiles are copied from server\
+@AFItemPack/

@@ -1,5 +1,6 @@
 // Offline test for the AF Command Post. Runs only in DayZDiag_x64.exe on this PC; it never
-// connects to a server. Start it with testmission\capture_tour.ps1 -Mission AFPost.
+// connects to a server. Start it with testmission\capture_tour.ps1 -Mission AFPost, after building
+// with tools\build.ps1 -IncludeCommandPost (normal builds leave the Command Post out).
 //
 // The building stands on the concrete east of the player, entrance facing south. The camera
 // looks at it from outside, inside and above; both doors are opened by script; one character
