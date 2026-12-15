@@ -23,6 +23,9 @@ class CfgMods
 	{
 		dir = "AFItemPack";
 		name = "AF Item Pack";
+		author = "Allied Forces";
+		// Keep equal to version in server\mod.cpp (tools\release.ps1 checks).
+		version = "0.3.1";
 		type = "mod";
 		dependencies[] = {"World"};
 		class defs
