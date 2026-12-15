@@ -1,5 +1,6 @@
 [h2]0.3.1[/h2]
 [list]
 [*]The AF Command Post building is taken out of this release. It was packed in by mistake before it was ready for live servers. It comes back in a later version once its vault lock has been finished and tested on a server.
+[*]Server owners: if you placed a Land_AF_CommandPost, remove it before updating; the class no longer exists in this version.
 [*]No change to the Jerrycan Hauler, the Field Cape or the Field Vest Pack.
 [/list]

@@ -58,6 +58,16 @@ try { & (Join-Path $PSScriptRoot 'build.ps1') } catch { Stop-Release "the build 
 $pbo = Join-Path $repo '@AFItemPack\Addons\AFItemPack.pbo'
 if (-not (Test-Path $pbo) -or (Get-Item $pbo).LastWriteTime -lt $started) { Stop-Release 'the build did not write a new AFItemPack.pbo.' }
 if (-not (Get-ChildItem (Split-Path $pbo) -Filter '*.bisign')) { Stop-Release 'the PBO is not signed (keys\AFItemPack.biprivatekey missing?). Servers would reject it.' }
+if (Test-Path (Join-Path $repo '@AFItemPack\TEST_BUILD_NOT_FOR_RELEASE.txt')) { Stop-Release 'the mod folder is marked as a test build.' }
+# Check the PBO's own file list: no Command Post, and every released item is inside.
+. (Join-Path $PSScriptRoot 'pbo_entries.ps1')
+$entries = Get-PboEntries $pbo
+$post = @($entries | Where-Object { $_ -like 'Structures\*' -or $_ -like '*CommandPost*' })
+if ($post.Count -gt 0) { Stop-Release ("the unreleased Command Post is inside the PBO:`n" + ($post -join "`n")) }
+foreach ($needed in 'JerrycanHauler\config.bin', 'Cape\config.bin', 'VestPack\config.bin', 'JerrycanHauler\scripts\4_World\AF_JerrycanHauler.c') {
+    if (-not ($entries -contains $needed)) { Stop-Release "the PBO is missing $needed (the exclude list may be too wide)." }
+}
+Write-Host "PBO checked: $($entries.Count) files, no Command Post, all released items present."
 
 # 4. Offline test: there is no automatic runner yet, so it is a manual step.
 Step 'Offline test'

@@ -6,7 +6,8 @@
 # The Command Post (AFItemPack\Structures) is NOT released yet: it is left out of the PBO, and the
 # build stops if it ends up inside anyway. For offline testing of the building only:
 #   powershell -ExecutionPolicy Bypass -File tools\build.ps1 -IncludeCommandPost
-# Never publish a build made with -IncludeCommandPost (tools\release.ps1 refuses it).
+# A build made with -IncludeCommandPost is left unsigned and marked TEST_BUILD_NOT_FOR_RELEASE;
+# never publish it. tools\release.ps1 always rebuilds without it and checks the PBO again.
 param([switch]$PackOnly, [switch]$IncludeCommandPost)
 
 $ErrorActionPreference = 'Stop'
@@ -54,17 +55,15 @@ $p = Start-Process (Join-Path $tools 'Bin\AddonBuilder\AddonBuilder.exe') -Argum
 Get-Content $log | Select-String 'Build |ERROR' | ForEach-Object Line
 if ($p.ExitCode -ne 0 -or -not (Select-String -Path $log -Pattern 'Build Successful' -Quiet)) { throw "Addon Builder failed; see $log" }
 
-# The unreleased Command Post must not be inside the PBO. The file list sits in the PBO's header,
-# so its names are read from the first bytes of the file.
-$header = [IO.File]::ReadAllBytes($pbo)
-$headerText = [Text.Encoding]::ASCII.GetString($header, 0, [Math]::Min($header.Length, 65536))
-$hasPost = $headerText -match 'Structures\\CommandPost'
-if ($hasPost -and -not $IncludeCommandPost) {
+# The unreleased Command Post must not be inside a normal build: the PBO's own file list is read.
+. (Join-Path $PSScriptRoot 'pbo_entries.ps1')
+$entries = Get-PboEntries $pbo
+$postFiles = @($entries | Where-Object { $_ -like 'Structures\*' -or $_ -like '*CommandPost*' })
+if ($postFiles.Count -gt 0 -and -not $IncludeCommandPost) {
     Remove-Item $pbo -Force
     throw 'The Command Post ended up inside AFItemPack.pbo (tools\addonbuilder_exclude.txt did not keep it out). The PBO was deleted; nothing to publish.'
 }
-if ($IncludeCommandPost) { Write-Warning 'Built WITH the unreleased Command Post: for offline tests only, never publish this PBO.' }
-else { Write-Host 'Checked: the Command Post is not in the PBO.' }
+if (-not $IncludeCommandPost) { Write-Host "Checked: the Command Post is not in the PBO ($($entries.Count) files)." }
 
 # Server files and mod.cpp come from the repo (server\), so the mod folder always matches GitHub.
 $serverFiles = Join-Path $repo '@AFItemPack\ServerFiles'
@@ -77,8 +76,14 @@ Copy-Item (Join-Path $repo 'server\mod.cpp') (Join-Path $repo '@AFItemPack\mod.c
 # keys\ (not in git); without it the stale signature is removed and the PBO is left unsigned.
 $addons = Join-Path $repo '@AFItemPack\Addons'
 $key    = Join-Path $repo 'keys\AFItemPack.biprivatekey'
+$marker = Join-Path $repo '@AFItemPack\TEST_BUILD_NOT_FOR_RELEASE.txt'
 Get-ChildItem $addons -Filter '*.bisign' | Remove-Item -Confirm:$false
-if (Test-Path $key) {
+if ($IncludeCommandPost) {
+    # A test build is never signed, so no server would accept it even if it were uploaded.
+    Set-Content $marker 'Built with -IncludeCommandPost for offline tests. Unsigned. Do not publish: run tools\build.ps1 without the switch, or tools\release.ps1.'
+    Write-Warning 'Built WITH the unreleased Command Post and NOT signed: offline tests only, never publish this folder.'
+} elseif (Test-Path $key) {
+    if (Test-Path $marker) { Remove-Item $marker -Force }
     & (Join-Path $tools 'Bin\DsUtils\DSSignFile.exe') $key (Join-Path $addons 'AFItemPack.pbo')
     if ($LASTEXITCODE -ne 0) { throw 'Signing failed.' }
     New-Item -ItemType Directory -Force (Join-Path $repo '@AFItemPack\Keys') | Out-Null
